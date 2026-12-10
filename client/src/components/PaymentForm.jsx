@@ -64,7 +64,7 @@ export default function PaymentForm({ onClose, preset = {} }) {
 
   const out = f.direction === 'out';
   return (
-    <Drawer title="Record payment" sub={out ? 'Money you paid to a vendor' : 'Money you received from a customer'} onClose={() => onClose(false)} wide
+    <Drawer title="Record payment" sub={out ? 'Money you paid to a vendor' : 'Money you received from a customer'} onClose={() => onClose(false)} wide popup
       footer={<><Button onClick={() => onClose(false)}>Cancel</Button><Button variant="primary" disabled={busy || !accountId || !f.party_id || toP(f.amount) <= 0 || unallocated < 0} onClick={submit}>{busy ? 'Saving…' : 'Save payment'}</Button></>}>
       <div className="stack">
         {err && <ErrorState error={err} />}

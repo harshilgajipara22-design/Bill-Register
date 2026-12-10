@@ -85,7 +85,7 @@ function PartyForm({ party, onClose }) {
   };
   const fe = err?.fields || {};
   return (
-    <Drawer title={isEdit ? `Edit ${party.name}` : 'Add party'} onClose={onClose}
+    <Drawer title={isEdit ? `Edit ${party.name}` : 'Add party'} onClose={onClose} popup
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Save'}</Button></>}>
       <div className="stack">
         {err && <ErrorState error={err} />}

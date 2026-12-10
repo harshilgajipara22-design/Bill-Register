@@ -77,7 +77,7 @@ function MemberForm({ user, accounts, onClose }) {
   const fe = err?.fields || {};
   const scoped = ['accountant', 'staff'].includes(f.role);
   return (
-    <Drawer title={isEdit ? `Edit ${user.name}` : 'Add team member'} onClose={onClose}
+    <Drawer title={isEdit ? `Edit ${user.name}` : 'Add team member'} onClose={onClose} popup
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Save'}</Button></>}>
       <div className="stack">
         {err && <ErrorState error={err} />}

@@ -260,7 +260,8 @@ table.table { width: 100%; border-collapse: separate; border-spacing: 0; }
 @media (max-width: 640px) { .type-cards, .g-tax { grid-template-columns: 1fr; } .form-grid { grid-template-columns: 1fr; } }
 
 /* Centred popup variant of the drawer */
-.drawer.popup { top: 50%; left: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: min(780px, calc(100% - 32px)); max-height: min(92vh, 960px); border-radius: 20px; overflow: hidden; animation: pop .18s ease; }
+.drawer.popup { top: 50%; left: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: min(600px, calc(100% - 32px)); max-height: min(92vh, 960px); border-radius: 20px; overflow: hidden; animation: pop .18s ease; }
+.drawer.popup.wide { width: min(780px, calc(100% - 32px)); }
 .overlay-popup { backdrop-filter: blur(2px); }
 @keyframes pop { from { opacity: 0; transform: translate(-50%, -48%) scale(.98); } to { opacity: 1; transform: translate(-50%, -50%); } }
 @media (max-width: 640px) { .drawer.popup { width: 100%; max-height: 100%; height: 100%; border-radius: 0; } }

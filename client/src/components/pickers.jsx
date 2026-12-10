@@ -46,7 +46,7 @@ export function PartyPicker({ accountId, type, value, onChange, error, label = '
 
   if (adding) {
     return (
-      <div className="card" style={{ padding: 14, background: '#FAFBFC' }}>
+      <div className="card" style={{ padding: 14, background: 'var(--surface-2)' }}>
         <div className="form-grid">
           <Field label="New party name" error={err?.fields?.name}><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <Field label="GSTIN (optional)" error={err?.fields?.gstin}><Input value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} maxLength={15} /></Field>

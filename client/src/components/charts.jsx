@@ -3,10 +3,10 @@ import { money, moneyShort, monthLabel } from '../lib/format';
 
 // Two fixed series colours, validated for colour-blind separation. Identity is
 // never colour alone: every chart has a legend and a hover tooltip.
-export const IN = '#3E9A70';
-export const OUT = '#D3A35A';
+export const IN = 'var(--series-in)';
+export const OUT = 'var(--series-out)';
 
-const axis = { stroke: '#8A8F98', fontSize: 11, tickLine: false, axisLine: false };
+const axis = { stroke: 'var(--axis)', fontSize: 11, tickLine: false, axisLine: false };
 
 const Tip = ({ active, payload, label, labelFmt }) => {
   if (!active || !payload?.length) return null;
@@ -32,12 +32,12 @@ export function TrendChart({ data, height = 240 }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-        <CartesianGrid stroke="#EEF1F5" vertical={false} />
+        <CartesianGrid stroke="var(--grid)" vertical={false} />
         <XAxis dataKey="month" tickFormatter={monthLabel} {...axis} />
         <YAxis tickFormatter={moneyShort} width={64} {...axis} />
-        <Tooltip content={<Tip labelFmt={monthLabel} />} cursor={{ stroke: '#DADFE6' }} />
-        <Line type="monotone" dataKey="incoming" name="Money in" stroke={IN} strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff' }} />
-        <Line type="monotone" dataKey="outgoing" name="Money out" stroke={OUT} strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff' }} />
+        <Tooltip content={<Tip labelFmt={monthLabel} />} cursor={{ stroke: 'var(--border-2)' }} />
+        <Line type="monotone" dataKey="incoming" name="Money in" stroke={IN} strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--card)' }} />
+        <Line type="monotone" dataKey="outgoing" name="Money out" stroke={OUT} strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--card)' }} />
       </LineChart>
     </ResponsiveContainer>
   );
@@ -48,10 +48,10 @@ export function GroupedBars({ data, xKey, xFmt, series, height = 240 }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={2} barCategoryGap="28%">
-        <CartesianGrid stroke="#EEF1F5" vertical={false} />
+        <CartesianGrid stroke="var(--grid)" vertical={false} />
         <XAxis dataKey={xKey} tickFormatter={xFmt} {...axis} />
         <YAxis tickFormatter={moneyShort} width={64} {...axis} />
-        <Tooltip content={<Tip labelFmt={xFmt} />} cursor={{ fill: 'rgba(15,61,46,0.04)' }} />
+        <Tooltip content={<Tip labelFmt={xFmt} />} cursor={{ fill: 'var(--primary-tint)' }} />
         {series.map((s) => <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={28} />)}
       </BarChart>
     </ResponsiveContainer>

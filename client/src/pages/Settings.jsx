@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { date } from '../lib/format';
 import { Card, PageHeader, Button, Field, Input, ErrorState, QueryState, Empty } from '../components/ui';
+import { THEMES, getTheme, setTheme } from '../lib/theme';
 
 export default function Settings() {
   const { me, can, toast } = useApp();
@@ -16,6 +17,7 @@ export default function Settings() {
   return (
     <>
       <PageHeader title="Settings" sub={`${me.organization.name} · signed in as ${me.user.email}`} />
+      <div style={{ marginBottom: 16 }}><ThemePicker /></div>
       <div className="grid g2">
         <Card title="Change password">
           <form className="stack" onSubmit={save} style={{ maxWidth: 360 }}>
@@ -52,6 +54,30 @@ function AuditLog() {
           </table></div>
         )}
       </QueryState>
+    </Card>
+  );
+}
+
+function ThemePicker() {
+  const [theme, set] = useState(getTheme());
+  const pick = (id) => { setTheme(id); set(id); };
+  return (
+    <Card title="Appearance" sub="Pick the colours that feel easiest on your eyes. Saved on this browser.">
+      <div className="theme-grid" role="radiogroup" aria-label="Colour theme">
+        {THEMES.map((t) => (
+          <button key={t.id} type="button" role="radio" aria-checked={theme === t.id} className={`theme-opt ${theme === t.id ? 'on' : ''}`} onClick={() => pick(t.id)}>
+            <div className="theme-swatch" style={{ background: t.swatch.bg }}>
+              <div style={{ background: t.swatch.side }} />
+              <div>
+                <i style={{ background: t.swatch.card, height: 18, border: `1px solid ${t.swatch.b}` }} />
+                <i style={{ background: t.swatch.a, width: '55%' }} />
+                <i style={{ background: t.swatch.b, width: '80%' }} />
+              </div>
+            </div>
+            <div><strong>{t.name}</strong><div className="small muted">{t.sub}</div></div>
+          </button>
+        ))}
+      </div>
     </Card>
   );
 }

@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FileText, Plus, Search, Trash2, Pencil, Wallet, Paperclip } from 'lucide-react';
+import { Download, FileText, Plus, Search, Trash2, Pencil, Wallet, Paperclip, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
 import { api, qs, download, openFile } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { money, date, todayISO, addDays, MODES } from '../lib/format';
 import { Card, PageHeader, Button, Segmented, StatusBadge, QueryState, Empty, Drawer, Field, Input, Select, Textarea, ErrorState, Modal, Skeleton } from '../components/ui';
-import { AccountPicker, PartyPicker } from '../components/pickers';
+import { AccountPicker, PartyPicker, useParties } from '../components/pickers';
 import PaymentForm from '../components/PaymentForm';
 
 const STATUS_CHIPS = [['', 'All'], ['open', 'Open'], ['overdue', 'Overdue'], ['partial', 'Partly paid'], ['unpaid', 'Unpaid'], ['paid', 'Paid']];
@@ -101,12 +101,30 @@ export default function Bills() {
 }
 
 const emptyItem = () => ({ description: '', hsn_sac: '', quantity: '1', rate: '', gst_rate: '18' });
+const DUE_PRESETS = [0, 15, 30, 45, 60, 90];
+const GST_RATES = [5, 12, 18, 28];
+const daysBetween = (a, b) => (a && b ? Math.round((new Date(`${b}T00:00:00Z`) - new Date(`${a}T00:00:00Z`)) / 86400000) : null);
+const r2 = (n) => (Math.round(n * 100) / 100).toFixed(2);
+
+const Section = ({ n, title, sub, children, aside }) => (
+  <section className="form-section">
+    <div className="form-section-head">
+      <span className="step-no">{n}</span>
+      <div><div className="form-section-title">{title}</div>{sub && <div className="field-hint">{sub}</div>}</div>
+      <div className="spacer" />{aside}
+    </div>
+    {children}
+  </section>
+);
 
 export function BillForm({ bill, onClose, prefill }) {
   const { scope, toast, activeAccounts } = useApp();
   const qc = useQueryClient();
   const isEdit = !!bill.id;
-  const [accountId, setAccountId] = useState(String(bill.gst_account_id || (scope !== 'all' ? scope : '')));
+  const onlyAccount = activeAccounts.length === 1 ? String(activeAccounts[0].id) : '';
+  const [accountId, setAccountId] = useState(String(bill.gst_account_id || (scope !== 'all' ? scope : onlyAccount)));
+  // Accounts can load after the drawer opens: pick the only one as soon as it is known.
+  useEffect(() => { if (!accountId && onlyAccount) setAccountId(onlyAccount); }, [accountId, onlyAccount]);
   const [mode, setMode] = useState(bill.items?.length ? 'items' : Number(bill.taxable_amount) > 0 ? 'tax' : prefill?.mode || 'total');
   const [f, setF] = useState({
     type: bill.type || 'purchase', party_id: bill.party_id ? String(bill.party_id) : '', bill_no: bill.bill_no || '',
@@ -115,30 +133,48 @@ export function BillForm({ bill, onClose, prefill }) {
     round_off: bill.round_off || '', total_amount: bill.total_amount || '', notes: bill.notes || '', ...prefill?.fields,
   });
   const [items, setItems] = useState(bill.items?.length ? bill.items.map((i) => ({ ...i, quantity: String(i.quantity), gst_rate: String(Number(i.gst_rate)) })) : prefill?.items?.length ? prefill.items : [emptyItem()]);
-  const [party, setParty] = useState(null);
+  const [picked, setPicked] = useState(null);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
+  const formRef = useRef(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  useEffect(() => { if (err) formRef.current?.closest('.drawer-body')?.scrollTo({ top: 0, behavior: 'smooth' }); }, [err]);
 
+  // Same cache as the party dropdown, so editing an existing bill still knows the party's state.
+  const parties = useParties(accountId, f.type === 'sale' ? 'customer' : 'vendor');
+  const party = picked || parties.data?.find((p) => String(p.id) === String(f.party_id)) || null;
   const acc = activeAccounts.find((a) => String(a.id) === String(accountId));
   const partyState = party?.state_code || (party?.gstin ? party.gstin.slice(0, 2) : null);
-  const inter = acc && partyState && partyState !== acc.state_code;
+  const inter = acc && partyState ? partyState !== acc.state_code : null;
 
   const itemTotals = useMemo(() => {
     let t = 0; let tax = 0;
     for (const it of items) { const lt = Math.round(Number(it.quantity || 0) * Number(it.rate || 0) * 100); t += lt; tax += Math.round((lt * Number(it.gst_rate || 0)) / 100); }
     return { taxable: t / 100, tax: tax / 100, total: (t + tax) / 100 + Number(f.round_off || 0) };
   }, [items, f.round_off]);
-  const taxTotal = Number(f.taxable_amount || 0) + Number(f.cgst || 0) + Number(f.sgst || 0) + Number(f.igst || 0) + Number(f.cess || 0) + Number(f.round_off || 0);
+  const taxGst = Number(f.cgst || 0) + Number(f.sgst || 0) + Number(f.igst || 0) + Number(f.cess || 0);
+  const taxTotal = Number(f.taxable_amount || 0) + taxGst + Number(f.round_off || 0);
+  const grandTotal = mode === 'items' ? itemTotals.total : mode === 'tax' ? taxTotal : Number(f.total_amount || 0);
+  const creditDays = daysBetween(f.bill_date, f.due_date);
 
   const onParty = (id, p) => {
-    setParty(p || null);
+    setPicked(p || null);
     const n = { ...f, party_id: id };
     if (p?.credit_days && !isEdit) n.due_date = addDays(f.bill_date, Number(p.credit_days));
     setF(n);
   };
+  // Moving the bill date keeps the same credit period.
+  const onBillDate = (e) => {
+    const v = e.target.value;
+    setF({ ...f, bill_date: v, due_date: v && creditDays != null && creditDays >= 0 ? addDays(v, creditDays) : f.due_date });
+  };
+  const fillGst = (rate) => {
+    const tax = Number(f.taxable_amount || 0) * rate / 100;
+    setF(inter ? { ...f, igst: r2(tax), cgst: '', sgst: '' } : { ...f, cgst: r2(tax / 2), sgst: r2(tax / 2), igst: '' });
+  };
 
   const submit = async () => {
+    if (busy) return;
     setErr(null); setBusy(true);
     const body = { ...f, gst_account_id: accountId };
     if (mode === 'items') { body.items = items.filter((i) => i.description); body.taxable_amount = '0'; body.cgst = '0'; body.sgst = '0'; body.igst = '0'; }
@@ -155,42 +191,101 @@ export function BillForm({ bill, onClose, prefill }) {
       onClose(saved);
     } catch (e) { setErr(e); } finally { setBusy(false); }
   };
+  const onKeyDown = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); submit(); } };
 
-  const fe = err?.fields || {};
+  const isSale = f.type === 'sale';
+  // Plain-language text for the usual "left it empty" errors; any other server message is shown as is.
+  const FRIENDLY = { gst_account_id: 'Choose the GST account', party_id: isSale ? 'Choose a customer' : 'Choose a vendor', bill_no: 'Enter the bill number', total_amount: 'Enter the bill amount' };
+  const fe = Object.fromEntries(Object.entries(err?.fields || {}).map(([k, v]) => [k, FRIENDLY[k] && /^(too small|invalid|required|expected)/i.test(String(v)) ? FRIENDLY[k] : v]));
+  const dueLabel = creditDays == null ? '' : creditDays === 0 ? 'Due on bill date' : creditDays > 0 ? `Due in ${creditDays} days` : 'Due date is before bill date';
   return (
     <Drawer title={isEdit ? `Edit bill ${bill.bill_no}` : prefill ? 'Review and save bill' : 'Add bill'} onClose={() => onClose(null)} wide
-      footer={<><Button onClick={() => onClose(null)}>Cancel</Button><Button variant="primary" disabled={busy} onClick={submit}>{busy ? 'Saving…' : isEdit ? 'Save changes' : 'Save bill'}</Button></>}>
-      <div className="stack">
+      sub={isEdit ? undefined : 'Fill the four steps below. Ctrl/⌘ + Enter saves.'}
+      footer={<>
+        <div className="bill-summary">
+          <span className="muted small">{isSale ? 'You receive' : 'You pay'}</span>
+          <strong className="num">{money(grandTotal)}</strong>
+          {dueLabel && <span className={`small ${creditDays < 0 ? 'text-danger' : 'muted'}`}>{dueLabel}{f.due_date ? ` · ${date(f.due_date)}` : ''}</span>}
+        </div>
+        <Button onClick={() => onClose(null)}>Cancel</Button>
+        <Button variant="primary" disabled={busy} onClick={submit}>{busy ? 'Saving…' : isEdit ? 'Save changes' : 'Save bill'}</Button>
+      </>}>
+      <div className="stack bill-form" ref={formRef} onKeyDown={onKeyDown}>
         {err && <ErrorState error={err} />}
         {prefill?.banner}
-        {!isEdit && <Segmented value={f.type} onChange={(v) => setF({ ...f, type: v, party_id: '' })} options={[['purchase', 'Purchase bill (you pay)'], ['sale', 'Sales invoice (you receive)']]} />}
-        <div className="form-grid">
-          {!isEdit && <div className="full"><AccountPicker value={accountId} onChange={(v) => { setAccountId(v); setF({ ...f, party_id: '' }); }} error={fe.gst_account_id} /></div>}
-          <div className="full"><PartyPicker accountId={accountId} type={f.type === 'sale' ? 'customer' : 'vendor'} value={f.party_id} onChange={onParty} error={fe.party_id} label={f.type === 'sale' ? 'Customer' : 'Vendor'} /></div>
-          <Field label="Bill number" error={fe.bill_no}><Input value={f.bill_no} onChange={set('bill_no')} /></Field>
-          <div />
-          <Field label="Bill date" error={fe.bill_date}><Input type="date" value={f.bill_date} onChange={set('bill_date')} /></Field>
-          <Field label="Due date" error={fe.due_date} hint={party?.credit_days ? `${party.credit_days} days credit for this party` : undefined}><Input type="date" value={f.due_date} onChange={set('due_date')} /></Field>
-        </div>
 
-        <div>
-          <div className="row" style={{ marginBottom: 10 }}>
-            <strong>Amount</strong><div className="spacer" />
-            <Segmented value={mode} onChange={setMode} options={[['total', 'Total only'], ['tax', 'With GST breakup'], ['items', 'Line items']]} />
+        <Section n={1} title={isSale ? 'Who is paying you' : 'Who you are paying'}>
+          {!isEdit && (
+            <div className="type-cards" role="radiogroup" aria-label="Bill type">
+              {[['purchase', ArrowUpRight, 'Purchase bill', 'You pay a vendor'], ['sale', ArrowDownLeft, 'Sales invoice', 'A customer pays you']].map(([v, I, t, s]) => (
+                <button key={v} type="button" role="radio" aria-checked={f.type === v} className={`type-card ${f.type === v ? 'on' : ''} ${v}`}
+                  onClick={() => { if (f.type !== v) { setF({ ...f, type: v, party_id: '' }); setPicked(null); } }}>
+                  <span className="type-icon"><I size={18} /></span>
+                  <span><strong>{t}</strong><span className="small muted">{s}</span></span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="form-grid">
+            {!isEdit && <div className="full"><AccountPicker value={accountId} onChange={(v) => { setAccountId(v); setF({ ...f, party_id: '' }); setPicked(null); }} error={fe.gst_account_id} /></div>}
+            <div className="full">
+              <PartyPicker accountId={accountId} type={isSale ? 'customer' : 'vendor'} value={f.party_id} onChange={onParty} error={fe.party_id} label={isSale ? 'Customer' : 'Vendor'} />
+              {party && (party.gstin || party.credit_days) && (
+                <div className="party-meta small muted">
+                  {party.gstin && <span>GSTIN {party.gstin}</span>}
+                  {inter != null && <span>{inter ? 'Other state (IGST)' : 'Same state (CGST + SGST)'}</span>}
+                  {party.credit_days ? <span>{party.credit_days} days credit</span> : null}
+                </div>
+              )}
+            </div>
           </div>
+        </Section>
+
+        <Section n={2} title="Bill details">
+          <div className="form-grid">
+            <Field label="Bill number" error={fe.bill_no} className="full"><Input value={f.bill_no} onChange={set('bill_no')} placeholder={isSale ? 'e.g. INV-0042' : 'As printed on the bill'} error={fe.bill_no} /></Field>
+            <Field label="Bill date" error={fe.bill_date}><Input type="date" value={f.bill_date} onChange={onBillDate} error={fe.bill_date} /></Field>
+            <Field label="Due date" error={fe.due_date}><Input type="date" value={f.due_date} onChange={set('due_date')} error={fe.due_date} /></Field>
+            <div className="full due-presets">
+              <span className="small muted">Credit period</span>
+              {DUE_PRESETS.map((d) => (
+                <button key={d} type="button" className={`chip chip-sm ${creditDays === d ? 'on' : ''}`} disabled={!f.bill_date}
+                  onClick={() => setF({ ...f, due_date: addDays(f.bill_date, d) })}>{d === 0 ? 'On receipt' : `${d} days`}</button>
+              ))}
+            </div>
+          </div>
+        </Section>
+
+        <Section n={3} title="Amount" aside={<Segmented value={mode} onChange={setMode} options={[['total', 'Total only'], ['tax', 'GST breakup'], ['items', 'Line items']]} />}>
           {mode === 'total' && (
-            <div className="form-grid"><Field label="Total amount (₹)" error={fe.total_amount}><Input inputMode="decimal" value={f.total_amount} onChange={set('total_amount')} placeholder="0.00" /></Field></div>
+            <Field label="Total amount, including GST" error={fe.total_amount} hint="Switch to GST breakup or Line items if you want tax details in reports.">
+              <div className={`amount-input ${fe.total_amount ? 'err' : ''}`}><span>₹</span><input inputMode="decimal" value={f.total_amount} onChange={set('total_amount')} placeholder="0.00" aria-label="Total amount" /></div>
+            </Field>
           )}
           {mode === 'tax' && (
-            <div className="form-grid">
-              <Field label="Taxable value (₹)" error={fe.taxable_amount}><Input inputMode="decimal" value={f.taxable_amount} onChange={set('taxable_amount')} /></Field>
-              <div className="field-hint" style={{ alignSelf: 'end', paddingBottom: 10 }}>{inter === true ? 'Party is in another state: use IGST.' : inter === false ? 'Same state: use CGST + SGST.' : ''}</div>
-              {inter !== true && <Field label="CGST (₹)" error={fe.cgst}><Input inputMode="decimal" value={f.cgst} onChange={set('cgst')} /></Field>}
-              {inter !== true && <Field label="SGST (₹)" error={fe.sgst}><Input inputMode="decimal" value={f.sgst} onChange={set('sgst')} /></Field>}
-              {inter !== false && <Field label="IGST (₹)" error={fe.igst}><Input inputMode="decimal" value={f.igst} onChange={set('igst')} /></Field>}
-              <Field label="Cess (₹)"><Input inputMode="decimal" value={f.cess} onChange={set('cess')} /></Field>
-              <Field label="Round off (₹)"><Input inputMode="decimal" value={f.round_off} onChange={set('round_off')} placeholder="0.00" /></Field>
-              <Field label="Total (₹)" error={fe.total_amount}><Input value={taxTotal.toFixed(2)} disabled /></Field>
+            <div className="stack" style={{ gap: 14 }}>
+              <Field label="Taxable value (₹)" error={fe.taxable_amount}>
+                <div className={`amount-input ${fe.taxable_amount ? 'err' : ''}`}><span>₹</span><input inputMode="decimal" value={f.taxable_amount} onChange={set('taxable_amount')} placeholder="0.00" aria-label="Taxable value" /></div>
+              </Field>
+              <div className="due-presets">
+                <span className="small muted">Fill GST at</span>
+                {GST_RATES.map((r) => <button key={r} type="button" className="chip chip-sm" disabled={!Number(f.taxable_amount)} onClick={() => fillGst(r)}>{r}%</button>)}
+                <span className="small muted">{inter === true ? 'Party is in another state: IGST.' : inter === false ? 'Same state: CGST + SGST.' : 'Choose a party with GSTIN to know IGST vs CGST + SGST.'}</span>
+              </div>
+              <div className="form-grid g-tax">
+                {inter !== true && <Field label="CGST (₹)" error={fe.cgst}><Input inputMode="decimal" value={f.cgst} onChange={set('cgst')} placeholder="0.00" /></Field>}
+                {inter !== true && <Field label="SGST (₹)" error={fe.sgst}><Input inputMode="decimal" value={f.sgst} onChange={set('sgst')} placeholder="0.00" /></Field>}
+                {inter !== false && <Field label="IGST (₹)" error={fe.igst}><Input inputMode="decimal" value={f.igst} onChange={set('igst')} placeholder="0.00" /></Field>}
+                <Field label="Cess (₹)"><Input inputMode="decimal" value={f.cess} onChange={set('cess')} placeholder="0.00" /></Field>
+                <Field label="Round off (₹)"><Input inputMode="decimal" value={f.round_off} onChange={set('round_off')} placeholder="0.00" /></Field>
+              </div>
+              <div className="total-strip">
+                <span>Taxable <b className="num">{money(f.taxable_amount)}</b></span>
+                <span>GST <b className="num">{money(taxGst)}</b></span>
+                <div className="spacer" />
+                <span>Total <strong className="num">{money(taxTotal)}</strong></span>
+              </div>
+              {fe.total_amount && <div className="field-err">{fe.total_amount}</div>}
             </div>
           )}
           {mode === 'items' && (
@@ -203,7 +298,7 @@ export function BillForm({ bill, onClose, prefill }) {
                       const up = (k) => (e) => setItems(items.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)));
                       return (
                         <tr key={i}>
-                          <td><Input value={it.description} onChange={up('description')} style={{ height: 32 }} /></td>
+                          <td><Input value={it.description} onChange={up('description')} style={{ height: 32 }} placeholder="Item or service" /></td>
                           <td><Input value={it.hsn_sac || ''} onChange={up('hsn_sac')} style={{ height: 32 }} /></td>
                           <td><Input inputMode="decimal" value={it.quantity} onChange={up('quantity')} style={{ height: 32 }} /></td>
                           <td><Input inputMode="decimal" value={it.rate} onChange={up('rate')} style={{ height: 32 }} /></td>
@@ -216,7 +311,7 @@ export function BillForm({ bill, onClose, prefill }) {
                   </tbody>
                 </table>
               </div>
-              <div className="row" style={{ marginTop: 10 }}>
+              <div className="row" style={{ marginTop: 10, alignItems: 'flex-start' }}>
                 <Button size="sm" icon={Plus} onClick={() => setItems([...items, emptyItem()])}>Add line</Button>
                 <div className="spacer" />
                 <div className="kv" style={{ gridTemplateColumns: 'auto auto', textAlign: 'right' }}>
@@ -226,10 +321,14 @@ export function BillForm({ bill, onClose, prefill }) {
                   <dt><strong>Total</strong></dt><dd className="num"><strong>{money(itemTotals.total)}</strong></dd>
                 </div>
               </div>
+              {fe.total_amount && <div className="field-err">{fe.total_amount}</div>}
             </div>
           )}
-        </div>
-        <Field label="Notes"><Textarea rows={2} value={f.notes} onChange={set('notes')} /></Field>
+        </Section>
+
+        <Section n={4} title="Notes" sub="Optional">
+          <Textarea rows={2} value={f.notes} onChange={set('notes')} placeholder="Anything to remember about this bill" />
+        </Section>
       </div>
     </Drawer>
   );

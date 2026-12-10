@@ -1,4 +1,10 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Read server/.env wherever the app is started from (server/ locally, the project
+// root on Hostinger). Variables already set, such as hPanel's, always win.
+dotenv.config({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../.env'), quiet: true });
 
 const required = (name, fallback) => {
   const v = process.env[name] ?? fallback;
@@ -14,7 +20,15 @@ if ((process.env.JWT_SECRET || '').length < 32 || /change-me/.test(process.env.J
 export const config = {
   env,
   port: Number(process.env.PORT || 4000),
-  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  // Empty in production (same address for page and API), the Vite address in development.
+  clientOrigin: process.env.CLIENT_ORIGIN ?? (env === 'production' ? '' : 'http://localhost:5173'),
+  // A number = how many proxies to trust, true/false, or a list of addresses/ranges.
+  trustProxy: (() => {
+    const v = (process.env.TRUST_PROXY || 'loopback').trim();
+    if (/^\d+$/.test(v)) return Number(v);
+    if (v === 'true' || v === 'false') return v === 'true';
+    return v;
+  })(),
   db: {
     host: required('DB_HOST', '127.0.0.1'),
     port: Number(process.env.DB_PORT || 3306),

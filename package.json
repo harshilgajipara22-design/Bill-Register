@@ -2,13 +2,19 @@
   "name": "shrastha-bill-register-pro",
   "private": true,
   "version": "1.0.0",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix client install",
     "migrate": "npm --prefix server run migrate",
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",
-    "build": "npm --prefix client run build",
-    "start": "npm --prefix server start",
-    "test": "npm --prefix server test"
+    "build": "npm --prefix server install && npm --prefix client install --include=dev && npm --prefix client run build",
+    "build:client": "npm --prefix client run build",
+    "start": "node server.js",
+    "test": "npm --prefix server test",
+    "package": "git archive --format=zip -o ../bill-register-hostinger.zip HEAD"
   }
 }

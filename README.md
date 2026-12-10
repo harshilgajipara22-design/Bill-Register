@@ -86,6 +86,8 @@ The suite rebuilds `billpro_test` from the migrations and checks partial/full pa
 
 ## Deploying to production
 
+For Hostinger (hPanel Node.js Web App), follow [DEPLOY-HOSTINGER.md](DEPLOY-HOSTINGER.md) and [.env.production.example](.env.production.example).
+
 1. **Back up** before every deploy:
    `mysqldump --single-transaction --routines --triggers billpro > billpro-$(date +%F-%H%M).sql`
    Copy it off the server and test-restore it into a scratch database at least once.
@@ -94,7 +96,7 @@ The suite rebuilds `billpro_test` from the migrations and checks partial/full pa
 4. Restart the server (`NODE_ENV=production npm start`, or your process manager). In production the server also serves the built React app, so one port is enough. Put it behind HTTPS (Nginx, Caddy or your host's load balancer).
 5. **Rollback:** `npm --prefix server run migrate:down` undoes the latest migration; redeploy the previous git tag. If data itself is wrong, restore the backup from step 1.
 
-Production checklist: `JWT_SECRET` of 32+ random characters (the server refuses to start without it), HTTPS (cookies are then marked `Secure`), `CLIENT_ORIGIN` set to your domain, `ALLOW_SIGNUP=false`, nightly database backups, and the `uploads/` folder on persistent, backed-up storage.
+Production checklist: `JWT_SECRET` of 32+ random characters (the server refuses to start without it), HTTPS (cookies are then marked `Secure`), `CLIENT_ORIGIN` left empty when the page and API share one address (set it only for a separate frontend), `ALLOW_SIGNUP=false`, nightly database backups, and the `uploads/` folder on persistent, backed-up storage.
 
 ## Project layout
 

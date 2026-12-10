@@ -24,11 +24,14 @@ import notificationRoutes, { auditRouter } from './routes/notifications.js';
 
 export const createApp = () => {
   const app = express();
-  // Only trust X-Forwarded-For from this machine (the Vite dev proxy), so nobody
-  // on the network can fake their IP to dodge the rate limits.
-  app.set('trust proxy', 'loopback');
+  // Only trust X-Forwarded-For from known proxies, so nobody can fake their IP to
+  // dodge the rate limits. Locally that is the Vite dev proxy on this machine; on
+  // Hostinger it is their web server in front of the app (TRUST_PROXY in .env).
+  app.set('trust proxy', config.trustProxy);
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
-  app.use(cors({ origin: config.clientOrigin, credentials: false, exposedHeaders: ['Content-Disposition'] }));
+  // In production the page and the API share one address, so no CORS is needed;
+  // CLIENT_ORIGIN is only set when the frontend lives on a different address.
+  if (config.clientOrigin) app.use(cors({ origin: config.clientOrigin, credentials: false, exposedHeaders: ['Content-Disposition'] }));
   app.use(express.json({ limit: '1mb' }));
   // A repeated query parameter (?type=a&type=b) arrives as an array; keep only the last
   // value so every route can treat query values as plain strings.

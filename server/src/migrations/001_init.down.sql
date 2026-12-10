@@ -1,0 +1,15 @@
+DROP VIEW IF EXISTS bill_balances;
+DROP TABLE IF EXISTS audit_logs;
+DROP TABLE IF EXISTS notification_reads;
+DROP TABLE IF EXISTS notifications;
+DROP TABLE IF EXISTS documents;
+DROP TABLE IF EXISTS ledger_entries;
+DROP TABLE IF EXISTS payment_allocations;
+DROP TABLE IF EXISTS payments;
+DROP TABLE IF EXISTS bill_items;
+DROP TABLE IF EXISTS bills;
+DROP TABLE IF EXISTS parties;
+DROP TABLE IF EXISTS user_gst_access;
+DROP TABLE IF EXISTS gst_accounts;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS organizations;

@@ -3,8 +3,8 @@ import { money, moneyShort, monthLabel } from '../lib/format';
 
 // Two fixed series colours, validated for colour-blind separation. Identity is
 // never colour alone: every chart has a legend and a hover tooltip.
-export const IN = '#1E7A55';
-export const OUT = '#C98A2E';
+export const IN = '#3E9A70';
+export const OUT = '#D3A35A';
 
 const axis = { stroke: '#8A8F98', fontSize: 11, tickLine: false, axisLine: false };
 

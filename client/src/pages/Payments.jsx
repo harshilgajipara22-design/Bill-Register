@@ -38,9 +38,9 @@ export default function Payments() {
       </PageHeader>
       {err && <div style={{ marginBottom: 16 }}><ErrorState error={err} /></div>}
       <div className="grid g3" style={{ marginBottom: 16 }}>
-        <Kpi loading={list.isLoading} label="Received" dot="var(--series-in)" value={money(t?.total_in)} foot="In the selected period" />
-        <Kpi loading={list.isLoading} label="Paid out" dot="var(--series-out)" value={money(t?.total_out)} foot="In the selected period" />
-        <Kpi loading={list.isLoading} label="Net" value={money(Number(t?.total_in || 0) - Number(t?.total_out || 0))} foot={`${t?.count ?? 0} payments`} />
+        <Kpi loading={list.isLoading} tone="green" label="Received" dot="var(--series-in)" value={money(t?.total_in)} foot="In the selected period" />
+        <Kpi loading={list.isLoading} tone="amber" label="Paid out" dot="var(--series-out)" value={money(t?.total_out)} foot="In the selected period" />
+        <Kpi loading={list.isLoading} tone="sage" label="Net" value={money(Number(t?.total_in || 0) - Number(t?.total_out || 0))} foot={`${t?.count ?? 0} payments`} />
       </div>
       <Card pad={false}>
         <div className="row wrap" style={{ padding: '16px 20px', gap: 10 }}>

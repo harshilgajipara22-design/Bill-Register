@@ -22,9 +22,9 @@ export default function CashFlow() {
       </PageHeader>
       {q.error && <div style={{ marginBottom: 16 }}><ErrorState error={q.error} onRetry={q.refetch} /></div>}
       <div className="grid g-kpi" style={{ marginBottom: 16 }}>
-        <Kpi loading={q.isLoading} label="Incoming" dot={IN} value={money(d?.incoming)} foot="Received in period" />
-        <Kpi loading={q.isLoading} label="Outgoing" dot={OUT} value={money(d?.outgoing)} foot="Paid in period" />
-        <Kpi loading={q.isLoading} label="Net cash position" value={money(d?.net_balance)} foot="All receipts minus all payments to date" />
+        <Kpi loading={q.isLoading} tone="green" label="Incoming" dot={IN} value={money(d?.incoming)} foot="Received in period" />
+        <Kpi loading={q.isLoading} tone="amber" label="Outgoing" dot={OUT} value={money(d?.outgoing)} foot="Paid in period" />
+        <Kpi loading={q.isLoading} tone="mint" label="Net cash position" value={money(d?.net_balance)} foot="All receipts minus all payments to date" />
         <Kpi loading={q.isLoading} label="Expected incoming" value={money(d?.expected_incoming)} foot={`${money(d?.incoming_30)} due in 30 days`} />
         <Kpi loading={q.isLoading} label="Upcoming liabilities" value={money(d?.upcoming_liabilities)} foot={`${money(d?.outgoing_30)} due in 30 days`} />
         <Kpi loading={q.isLoading} label="30-day gap" value={money(Number(d?.incoming_30 || 0) - Number(d?.outgoing_30 || 0))} foot="Expected in minus out" />

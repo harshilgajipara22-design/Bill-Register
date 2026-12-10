@@ -51,12 +51,12 @@ export default function Dashboard() {
       {q.error && <div style={{ marginBottom: 16 }}><ErrorState error={q.error} onRetry={q.refetch} /></div>}
 
       <div className="grid g-kpi" style={{ marginBottom: 16 }}>
-        <Kpi loading={loading} label="Total outstanding" value={money(k?.outstanding)} foot={`${k?.outstanding_count ?? 0} open bills`} onClick={billLink('status=open')} />
-        <Kpi loading={loading} label={toPay ? 'Total settled' : 'Total collected'} dot={IN} value={money(k?.settled)} foot={`${k?.settled_count ?? 0} bills fully ${toPay ? 'paid' : 'collected'}`} onClick={billLink('status=paid')} />
-        <Kpi loading={loading} label="Overdue" dot="var(--danger)" value={money(k?.overdue)} foot={`${k?.overdue_count ?? 0} bills past due`} onClick={billLink('status=overdue')} />
-        <Kpi loading={loading} label="Due this week" dot="var(--warning)" value={money(k?.due_week)} foot={`${k?.due_week_count ?? 0} bills in 7 days`} onClick={billLink('due=week')} />
-        <Kpi loading={loading} label="Due today" value={money(k?.due_today)} foot={`${k?.due_today_count ?? 0} bills`} onClick={billLink('due=today')} />
-        <Kpi loading={loading} label="Pending bills" value={k?.pending_count ?? 0} foot={`${money(k?.pending)} not yet due`} onClick={billLink("status=pending")} />
+        <Kpi loading={loading} tone="sage" label="Total outstanding" value={money(k?.outstanding)} foot={`${k?.outstanding_count ?? 0} open bills`} onClick={billLink('status=open')} />
+        <Kpi loading={loading} tone="green" label={toPay ? 'Total settled' : 'Total collected'} dot={IN} value={money(k?.settled)} foot={`${k?.settled_count ?? 0} bills fully ${toPay ? 'paid' : 'collected'}`} onClick={billLink('status=paid')} />
+        <Kpi loading={loading} tone="red" label="Overdue" dot="var(--danger)" value={money(k?.overdue)} foot={`${k?.overdue_count ?? 0} bills past due`} onClick={billLink('status=overdue')} />
+        <Kpi loading={loading} tone="amber" label="Due this week" dot="var(--warning)" value={money(k?.due_week)} foot={`${k?.due_week_count ?? 0} bills in 7 days`} onClick={billLink('due=week')} />
+        <Kpi loading={loading} tone="mint" label="Due today" value={money(k?.due_today)} foot={`${k?.due_today_count ?? 0} bills`} onClick={billLink('due=today')} />
+        <Kpi loading={loading} tone="sage" label="Pending bills" value={k?.pending_count ?? 0} foot={`${money(k?.pending)} not yet due`} onClick={billLink("status=pending")} />
       </div>
 
       {can('bills') && <div style={{ marginBottom: 16 }}><UpcomingBills side={side} /></div>}
@@ -221,7 +221,7 @@ function UpcomingBills({ side }) {
                         <div className="progress"><div style={{ width: `${pct}%` }} /></div>
                       </div>
                       <div className="due-actions" onClick={(e) => e.stopPropagation()}>
-                        {can('payments', 'edit') && <Button variant="primary" size="sm" icon={CheckCircle2} onClick={() => setPaying(b)}>{toPay ? 'Mark paid' : 'Mark received'}</Button>}
+                        {can('payments', 'edit') && <Button variant="soft" size="sm" icon={CheckCircle2} onClick={() => setPaying(b)}>{toPay ? 'Mark paid' : 'Mark received'}</Button>}
                         {can('bills', 'edit') && <Button size="sm" icon={Pencil} onClick={() => edit(b)} aria-label="Edit bill" title="Edit bill" />}
                         {canDelete && can('bills', 'edit') && <Button size="sm" variant="danger" icon={Trash2} onClick={() => setDeleting(b)} aria-label="Delete bill" title="Delete bill" />}
                       </div>

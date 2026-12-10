@@ -122,8 +122,8 @@ export const Modal = ({ title, onClose, children, footer }) => {
   );
 };
 
-export const Kpi = ({ label, value, foot, dot, onClick, loading }) => (
-  <div className={`card kpi ${onClick ? 'link' : ''}`} onClick={onClick} role={onClick ? 'button' : undefined}>
+export const Kpi = ({ label, value, foot, dot, onClick, loading, tone }) => (
+  <div className={`card kpi ${onClick ? 'link' : ''} ${tone ? `tone-${tone}` : ''}`} onClick={onClick} role={onClick ? 'button' : undefined}>
     <div className="kpi-label">{dot && <span className="kpi-dot" style={{ background: dot }} />}{label}</div>
     {loading ? <Skeleton h={26} w="70%" /> : <div className="kpi-value">{value}</div>}
     {loading ? <Skeleton h={12} w="50%" /> : <div className="kpi-foot">{foot}</div>}

@@ -1,6 +1,7 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import rateLimit from 'express-rate-limit';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -23,10 +24,25 @@ import notificationRoutes, { auditRouter } from './routes/notifications.js';
 
 export const createApp = () => {
   const app = express();
-  app.set('trust proxy', 1);
+  // Only trust X-Forwarded-For from this machine (the Vite dev proxy), so nobody
+  // on the network can fake their IP to dodge the rate limits.
+  app.set('trust proxy', 'loopback');
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
   app.use(cors({ origin: config.clientOrigin, credentials: false, exposedHeaders: ['Content-Disposition'] }));
   app.use(express.json({ limit: '1mb' }));
+  // A repeated query parameter (?type=a&type=b) arrives as an array; keep only the last
+  // value so every route can treat query values as plain strings.
+  app.use((req, _res, next) => {
+    const flat = {};
+    for (const [k, v] of Object.entries(req.query || {})) flat[k] = Array.isArray(v) ? String(v[v.length - 1]) : typeof v === 'object' && v !== null ? '' : v;
+    Object.defineProperty(req, 'query', { value: flat, writable: true, configurable: true, enumerable: true });
+    next();
+  });
+  // Financial data should never be kept in a browser or proxy cache.
+  app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  // A generous overall limit per IP that only stops runaway scripts.
+  app.use('/api', rateLimit({ windowMs: 60 * 1000, limit: process.env.NODE_ENV === 'test' ? 100000 : 600, standardHeaders: true, legacyHeaders: false,
+    message: { error: 'Too many requests. Please slow down and try again in a minute.' } }));
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRoutes);

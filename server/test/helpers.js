@@ -2,7 +2,10 @@
 // rebuilt from the migrations before each test file. Never point this at production.
 process.env.DB_NAME = process.env.DB_NAME_TEST || 'billpro_test';
 process.env.DISABLE_JOBS = 'true';
+process.env.NODE_ENV = 'test';
 process.env.ANTHROPIC_API_KEY = '';
+
+export const PASSWORD = 'Test-pass-2026';
 
 const { default: request } = await import('supertest');
 const { createApp } = await import('../src/app.js');
@@ -12,6 +15,7 @@ const { pool, query } = await import('../src/db.js');
 if (!process.env.DB_NAME.includes('test')) throw new Error('Refusing to run tests against a non-test database');
 
 export const app = createApp();
+export { request };
 export { query, pool };
 
 export const resetDb = async () => {
@@ -38,12 +42,12 @@ export const api = (token, gst = 'all') => ({
 });
 
 export const registerOwner = async (email = 'owner@test.local') => {
-  const r = await request(app).post('/api/auth/register').send({ organization: 'Test Group', name: 'Owner', email, password: 'password123' });
+  const r = await request(app).post('/api/auth/register').send({ organization: 'Test Group', name: 'Owner', email, password: PASSWORD });
   if (r.status !== 201) throw new Error(`register failed ${r.status} ${JSON.stringify(r.body)}`);
   return r.body.token;
 };
 
-export const login = async (email, password = 'password123') => (await request(app).post('/api/auth/login').send({ email, password })).body.token;
+export const login = async (email, password = PASSWORD) => (await request(app).post('/api/auth/login').send({ email, password })).body.token;
 
 export const today = (offsetDays = 0) => {
   const d = new Date(); d.setUTCDate(d.getUTCDate() + offsetDays);

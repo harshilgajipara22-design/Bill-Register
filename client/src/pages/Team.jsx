@@ -41,7 +41,7 @@ export default function Team() {
                   <td style={{ textTransform: 'capitalize' }}>{u.role}</td>
                   <td className="wrap" style={{ maxWidth: 320 }}>{['owner', 'admin'].includes(u.role) ? <span className="muted">All accounts</span> : u.access.length ? u.access.map((a) => `${accName(a.gst_account_id)}${a.can_edit ? '' : ' (view)'}`).join(', ') : <span style={{ color: 'var(--danger)' }}>No access yet</span>}</td>
                   <td className="muted">{u.last_login_at ? date(u.last_login_at) : 'Never'}</td>
-                  <td><span className={`badge ${u.status === 'active' ? 'paid' : 'overdue'}`}>{u.status === 'active' ? 'Active' : 'Disabled'}</span></td>
+                  <td><span className={`badge ${u.status === 'active' ? 'paid' : 'overdue'}`}>{u.status === 'active' ? 'Active' : 'Disabled'}</span>{Number(u.locked) === 1 && <span className="badge overdue" style={{ marginLeft: 6 }} title="Too many wrong passwords. Set a new password to unlock now, or wait 15 minutes.">Locked</span>}</td>
                   <td className="right">{u.role !== 'owner' && u.id !== me.user.id && (me.user.role === 'owner' || u.role !== 'admin') && <>
                     <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setEdit(u)} aria-label="Edit" />
                     <Button size="sm" onClick={() => toggle(u)}>{u.status === 'active' ? 'Disable' : 'Enable'}</Button>
@@ -90,7 +90,7 @@ function MemberForm({ user, accounts, onClose }) {
               <option value="accountant">Accountant</option><option value="staff">Staff</option>
             </Select>
           </Field>
-          <Field label={isEdit ? 'New password (leave blank to keep)' : 'Starting password'} error={fe.password} className="full" hint="At least 8 characters. Share it privately; they can change it in Settings.">
+          <Field label={isEdit ? 'New password (leave blank to keep)' : 'Starting password'} error={fe.password} className="full" hint="At least 8 characters, with a letter and a number. Share it privately; they can change it in Settings. Setting a new password also unlocks a locked account.">
             <Input type="password" autoComplete="new-password" value={f.password} onChange={set('password')} />
           </Field>
         </div>

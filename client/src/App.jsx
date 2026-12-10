@@ -21,7 +21,8 @@ const Guard = ({ module, children }) => {
 };
 
 export default function App() {
-  const { token, me, meLoading, meError, logout } = useApp();
+  const { token, booting, me, meLoading, meError, logout } = useApp();
+  if (booting) return <div style={{ padding: 40 }} className="stack"><Skeleton h={40} w={300} /><Skeleton h={120} /></div>;
   if (!token) return <Login />;
   if (meLoading) return <div style={{ padding: 40 }} className="stack"><Skeleton h={40} w={300} /><Skeleton h={120} /><Skeleton h={300} /></div>;
   if (meError || !me) return <div style={{ padding: 40 }}><ErrorState error={meError} onRetry={logout} /></div>;

@@ -52,6 +52,16 @@ Open http://localhost:5173. The first visit asks you to create your workspace; y
 
 The matrix lives in `server/src/middleware/permissions.js`.
 
+## Sign-in and security
+
+- **Passwords** are hashed with bcrypt (12 rounds). New passwords need 8+ characters with a letter and a number; very common passwords are refused.
+- **Sessions**: signing in gives a 15-minute access token that lives only in browser memory, plus an `httpOnly`, `SameSite=Strict` cookie that only `/api/auth/refresh` and `/api/auth/logout` accept (with an `X-Requested-With: BillRegister` header). Each session is a row in `user_sessions` (only a SHA-256 hash of the cookie is stored). Sessions end after 7 days unused or 30 days in total.
+- **Sign-out really signs out**: logging out, changing your password (other browsers), an admin resetting a password, or disabling a user ends those sessions at once.
+- **Lockout**: 5 wrong passwords in a row lock the account for 15 minutes. The Team page shows a *Locked* badge; setting a new password unlocks it. Failed attempts are also limited per computer (IP).
+- **Audit**: sign-ins, failed sign-ins, lockouts, sign-outs and password changes are in the audit log (entity `auth`) alongside every data change.
+- **Database**: the app connects as a MySQL user with rights on `billpro` and `billpro_test` only, never as root. All SQL uses placeholders.
+- Tune with `ACCESS_TOKEN_TTL`, `SESSION_IDLE_DAYS`, `SESSION_MAX_DAYS`, `MAX_FAILED_LOGINS`, `LOCKOUT_MINUTES`, `COOKIE_SECURE` (see `server/.env.example`).
+
 ## Smart upload
 
 Upload a bill PDF or image. If `ANTHROPIC_API_KEY` is set on the server, Claude reads the bill and pre-fills the form (bill no, vendor, GSTIN, dates, amounts, tax, line items) with warnings for anything that doesn't add up, a GSTIN addressed to a different account, or a duplicate bill number. **Nothing is saved until a person reviews the form and clicks Save.** Without a key, the file is still stored with the bill and the form opens empty.
@@ -83,7 +93,7 @@ The suite rebuilds `billpro_test` from the migrations and checks partial/full pa
 4. Restart the server (`NODE_ENV=production npm start`, or your process manager). In production the server also serves the built React app, so one port is enough. Put it behind HTTPS (Nginx, Caddy or your host's load balancer).
 5. **Rollback:** `npm --prefix server run migrate:down` undoes the latest migration; redeploy the previous git tag. If data itself is wrong, restore the backup from step 1.
 
-Production checklist: `JWT_SECRET` of 32+ random characters (the server refuses to start without it), `CLIENT_ORIGIN` set to your domain, `ALLOW_SIGNUP=false`, nightly database backups, and the `uploads/` folder on persistent, backed-up storage.
+Production checklist: `JWT_SECRET` of 32+ random characters (the server refuses to start without it), HTTPS (cookies are then marked `Secure`), `CLIENT_ORIGIN` set to your domain, `ALLOW_SIGNUP=false`, nightly database backups, and the `uploads/` folder on persistent, backed-up storage.
 
 ## Project layout
 

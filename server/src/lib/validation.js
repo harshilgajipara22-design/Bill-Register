@@ -41,3 +41,11 @@ export const STATES = {
   '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry', '35': 'Andaman and Nicobar Islands',
   '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh', '97': 'Other Territory',
 };
+
+// bcrypt only looks at the first 72 bytes, so longer passwords are refused rather than silently cut.
+const COMMON = new Set(['password', 'password1', 'password123', '12345678', '123456789', 'qwerty123', 'admin123', 'welcome1', 'abc12345', 'iloveyou1']);
+export const newPassword = z.string()
+  .min(8, 'At least 8 characters')
+  .refine((v) => Buffer.byteLength(v, 'utf8') <= 72, 'At most 72 characters')
+  .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), 'Use at least one letter and one number')
+  .refine((v) => !COMMON.has(v.toLowerCase()), 'This password is too common. Choose another.');

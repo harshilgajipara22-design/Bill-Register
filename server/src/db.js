@@ -9,6 +9,8 @@ export const pool = mysql.createPool({
   dateStrings: true,
   timezone: 'Z',
   multipleStatements: false,
+  // Never expand a JS object into SQL (`key` = value pairs); treat it as a plain string.
+  stringifyObjects: true,
 });
 
 export const query = async (sql, params = []) => {

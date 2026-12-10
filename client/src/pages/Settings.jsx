@@ -21,7 +21,7 @@ export default function Settings() {
           <form className="stack" onSubmit={save} style={{ maxWidth: 360 }}>
             {err && <ErrorState error={err} />}
             <Field label="Current password" error={err?.fields?.current}><Input type="password" autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></Field>
-            <Field label="New password" error={err?.fields?.next} hint="At least 8 characters"><Input type="password" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
+            <Field label="New password" error={err?.fields?.next} hint="At least 8 characters, with a letter and a number. Other signed-in browsers will be signed out."><Input type="password" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
             <div><Button variant="primary" type="submit" disabled={!f.current || f.next.length < 8}>Update password</Button></div>
           </form>
         </Card>

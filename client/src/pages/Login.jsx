@@ -41,7 +41,7 @@ export default function Login() {
           </>
         )}
         <Field label="Email" error={err?.fields?.email}><Input required type="email" autoComplete="email" value={f.email} onChange={set('email')} /></Field>
-        <Field label="Password" error={err?.fields?.password} hint={mode === 'register' ? 'At least 8 characters' : undefined}>
+        <Field label="Password" error={err?.fields?.password} hint={mode === 'register' ? 'At least 8 characters, with a letter and a number' : undefined}>
           <Input required type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={f.password} onChange={set('password')} />
         </Field>
         <Button variant="primary" type="submit" disabled={busy} style={{ height: 42 }}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create workspace'}</Button>

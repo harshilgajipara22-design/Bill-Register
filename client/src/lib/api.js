@@ -1,12 +1,34 @@
 // Thin fetch wrapper. Every request carries the signed-in token and the
 // selected GST scope; the server re-checks both on every call.
-const TOKEN_KEY = 'brp_token';
+//
+// The access token lives only in memory (never localStorage), so a script
+// injected into the page cannot steal a long-lived login. The browser stays
+// signed in through an httpOnly cookie that only /api/auth/refresh can use.
 const SCOPE_KEY = 'brp_scope';
+const APP_HEADER = { 'X-Requested-With': 'BillRegister' };
 
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
+let accessToken = null;
+export const getToken = () => accessToken;
+export const setToken = (t) => { accessToken = t || null; };
 export const getScope = () => localStorage.getItem(SCOPE_KEY) || 'all';
 export const setScope = (s) => localStorage.setItem(SCOPE_KEY, String(s));
+// Remove the long-lived token older versions kept in localStorage.
+localStorage.removeItem('brp_token');
+
+/** Asks the server for a new access token using the session cookie. Concurrent callers share one request. */
+let refreshing = null;
+export const refreshSession = () => {
+  if (!refreshing) {
+    refreshing = fetch('/api/auth/refresh', { method: 'POST', headers: APP_HEADER, credentials: 'same-origin' })
+      .then(async (res) => { const d = res.ok ? await res.json() : null; setToken(d?.token); return d?.token || null; })
+      .catch(() => null)
+      .finally(() => { refreshing = null; });
+  }
+  return refreshing;
+};
+
+export const logoutSession = () =>
+  fetch('/api/auth/logout', { method: 'POST', headers: APP_HEADER, credentials: 'same-origin' }).catch(() => {});
 
 export class ApiError extends Error {
   constructor(status, message, fields) { super(message); this.status = status; this.fields = fields || {}; }
@@ -26,15 +48,21 @@ export const request = async (method, url, body, { scope } = {}) => {
   const isForm = body instanceof FormData;
   const h = headers(isForm || body === undefined ? {} : { 'Content-Type': 'application/json' });
   if (scope !== undefined) h['X-GST-Account'] = String(scope);
+  const send = () => fetch(`/api${url}`, { method, headers: h, body: isForm ? body : body === undefined ? undefined : JSON.stringify(body) });
   let res;
   try {
-    res = await fetch(`/api${url}`, { method, headers: h, body: isForm ? body : body === undefined ? undefined : JSON.stringify(body) });
+    res = await send();
+    // Access tokens last 15 minutes: on expiry, get a new one once and retry.
+    if (res.status === 401 && h.Authorization && !/^\/auth\/(login|register)/.test(url)) {
+      const t = await refreshSession();
+      if (t) { h.Authorization = `Bearer ${t}`; res = await send(); }
+    }
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
   }
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
   if (!res.ok) {
-    if (res.status === 401 && getToken()) onUnauthorized();
+    if (res.status === 401 && h.Authorization) onUnauthorized();
     throw new ApiError(res.status, data?.error || `Request failed (${res.status})`, data?.fields);
   }
   return data;
@@ -54,9 +82,15 @@ export const qs = (params) => {
   return str ? `?${str}` : '';
 };
 
+const authedFetch = async (url) => {
+  let res = await fetch(`/api${url}`, { headers: headers() });
+  if (res.status === 401 && (await refreshSession())) res = await fetch(`/api${url}`, { headers: headers() });
+  return res;
+};
+
 /** Downloads an export (xlsx / pdf / csv) with auth headers and saves it. */
 export const download = async (url) => {
-  const res = await fetch(`/api${url}`, { headers: headers() });
+  const res = await authedFetch(url);
   if (!res.ok) {
     const d = await res.json().catch(() => ({}));
     throw new ApiError(res.status, d.error || 'Export failed');
@@ -73,7 +107,7 @@ export const download = async (url) => {
 
 /** Opens a protected file (an uploaded bill) in a new tab. */
 export const openFile = async (url) => {
-  const res = await fetch(`/api${url}`, { headers: headers() });
+  const res = await authedFetch(url);
   if (!res.ok) throw new ApiError(res.status, 'Could not open the file');
   const blob = await res.blob();
   window.open(URL.createObjectURL(blob), '_blank', 'noopener');

@@ -30,18 +30,21 @@ r.post('/read-all', async (req, res) => {
 
 r.post('/:id/read', async (req, res) => {
   const v = await visible(req.user);
-  await query(`INSERT IGNORE INTO notification_reads (notification_id, user_id) SELECT n.id, ? FROM notifications n WHERE n.id = ? AND ${v.sql}`, [req.user.id, Number(req.params.id), ...v.params]);
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid notification' });
+  await query(`INSERT IGNORE INTO notification_reads (notification_id, user_id) SELECT n.id, ? FROM notifications n WHERE n.id = ? AND ${v.sql}`, [req.user.id, id, ...v.params]);
   res.json({ ok: true });
 });
 
 export const auditRouter = Router();
 auditRouter.get('/', requireModule('audit'), async (req, res) => {
+  const entity = typeof req.query.entity === 'string' ? req.query.entity.slice(0, 40) : '';
   const rows = await query(
     `SELECT a.id, a.action, a.entity, a.entity_id, a.gst_account_id, a.created_at, a.ip, u.name AS user_name,
        COALESCE(g.trade_name, g.legal_name) AS gst_account_name
      FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id LEFT JOIN gst_accounts g ON g.id = a.gst_account_id
-     WHERE a.organization_id = ? ${req.query.entity ? 'AND a.entity = ?' : ''} ORDER BY a.id DESC LIMIT 200`,
-  [req.user.organization_id, ...(req.query.entity ? [req.query.entity] : [])]);
+     WHERE a.organization_id = ? ${entity ? 'AND a.entity = ?' : ''} ORDER BY a.id DESC LIMIT 200`,
+  [req.user.organization_id, ...(entity ? [entity] : [])]);
   res.json(rows);
 });
 

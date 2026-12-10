@@ -35,7 +35,9 @@ const loadOwned = async (req, id) => {
   const [acc] = await query('SELECT * FROM gst_accounts WHERE id = ? AND organization_id = ?', [id, req.user.organization_id]);
   if (!acc) throw notFound('GST account not found');
   const allowed = (await allowedAccounts(req.user)).some((a) => Number(a.id) === Number(id));
-  if (!allowed && acc.status !== 'archived') throw forbidden('You do not have access to this GST account');
+  // Archived accounts are outside everyone's scope; only the owner and admins may still open them.
+  const archivedButManager = acc.status === 'archived' && ['owner', 'admin'].includes(req.user.role);
+  if (!allowed && !archivedButManager) throw forbidden('You do not have access to this GST account');
   return acc;
 };
 

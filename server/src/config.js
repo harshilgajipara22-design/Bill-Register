@@ -7,8 +7,8 @@ const required = (name, fallback) => {
 };
 
 const env = process.env.NODE_ENV || 'development';
-if (env === 'production' && (process.env.JWT_SECRET || '').length < 32) {
-  throw new Error('JWT_SECRET must be at least 32 characters in production');
+if ((process.env.JWT_SECRET || '').length < 32 || /change-me/.test(process.env.JWT_SECRET || '')) {
+  throw new Error('JWT_SECRET must be a random string of at least 32 characters (see .env.example)');
 }
 
 export const config = {
@@ -24,7 +24,14 @@ export const config = {
     allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true',
   },
   jwtSecret: required('JWT_SECRET'),
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '12h',
+  // Short-lived access token (kept only in browser memory) plus a long-lived,
+  // httpOnly refresh cookie backed by a row in user_sessions.
+  accessTokenTtl: process.env.ACCESS_TOKEN_TTL || '15m',
+  sessionIdleDays: Number(process.env.SESSION_IDLE_DAYS || 7),
+  sessionMaxDays: Number(process.env.SESSION_MAX_DAYS || 30),
+  maxFailedLogins: Number(process.env.MAX_FAILED_LOGINS || 5),
+  lockoutMinutes: Number(process.env.LOCKOUT_MINUTES || 15),
+  cookieSecure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === 'true' : env === 'production',
   anthropicKey: process.env.ANTHROPIC_API_KEY || '',
   anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-opus-5-5',
   uploadDir: process.env.UPLOAD_DIR || './uploads',

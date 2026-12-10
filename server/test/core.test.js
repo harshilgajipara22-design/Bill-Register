@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { resetDb, registerOwner, api, makeGstin, today, pool, query, login } from './helpers.js';
+import { resetDb, registerOwner, api, makeGstin, today, pool, query, login, PASSWORD } from './helpers.js';
 
 let owner; let A; let B; let partyA; let partyB;
 const gA = makeGstin('24', 'AAACS1234K'); // Gujarat
@@ -136,8 +136,8 @@ test('party ledger: opening, running and closing balance', async () => {
 });
 
 test('roles: accountant sees only granted accounts; staff cannot delete', async () => {
-  await api(owner).post('/team', { name: 'Acc', email: 'acc@test.local', role: 'accountant', password: 'password123', access: [{ gst_account_id: B.id, can_edit: true }] });
-  await api(owner).post('/team', { name: 'Staff', email: 'staff@test.local', role: 'staff', password: 'password123', access: [{ gst_account_id: A.id, can_edit: true }] });
+  await api(owner).post('/team', { name: 'Acc', email: 'acc@test.local', role: 'accountant', password: PASSWORD, access: [{ gst_account_id: B.id, can_edit: true }] });
+  await api(owner).post('/team', { name: 'Staff', email: 'staff@test.local', role: 'staff', password: PASSWORD, access: [{ gst_account_id: A.id, can_edit: true }] });
   const acc = await login('acc@test.local');
   const me = (await api(acc).get('/gst-accounts')).body;
   assert.deepEqual(me.map((x) => x.id), [B.id]);

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, Inbox, RefreshCw, X, CircleDot } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Inbox, RefreshCw, X, CircleDot, Pencil, Trash2, Eye, BookOpen, ArrowRightLeft, Power, Archive, Plus } from 'lucide-react';
 import { money, STATUS_LABEL } from '../lib/format';
 
 export const Card = ({ title, sub, actions, children, pad = true, className = '' }) => (
@@ -22,11 +22,19 @@ export const PageHeader = ({ title, sub, children }) => (
   </div>
 );
 
-export const Button = ({ variant, size, icon: Icon, children, className = '', ...p }) => (
-  <button className={`btn ${variant ? `btn-${variant}` : ''} ${size ? `btn-${size}` : ''} ${!children ? 'icon-btn' : ''} ${className}`} {...p}>
-    {Icon && <Icon />}{children}
-  </button>
-);
+// Plain and ghost buttons get a colour from what they do, so actions are easy to tell apart:
+// green adds, blue edits, red deletes, purple views, amber pauses, teal moves or exports.
+const ICON_TONE = new Map([[Pencil, 'blue'], [RefreshCw, 'blue'], [Trash2, 'red'], [Eye, 'purple'], [BookOpen, 'purple'],
+  [ArrowRightLeft, 'teal'], [Power, 'amber'], [Archive, 'amber'], [Plus, 'green']]);
+const LABEL_TONE = { Excel: 'green', PDF: 'red', CSV: 'teal' };
+export const Button = ({ variant, size, icon: Icon, tone, children, className = '', ...p }) => {
+  const t = tone ?? (!variant || variant === 'ghost' ? LABEL_TONE[children] || ICON_TONE.get(Icon) : null);
+  return (
+    <button className={`btn ${variant ? `btn-${variant}` : ''} ${size ? `btn-${size}` : ''} ${!children ? 'icon-btn' : ''} ${t ? `tone-${t}` : ''} ${className}`} {...p}>
+      {Icon && <Icon />}{children}
+    </button>
+  );
+};
 
 export const Field = ({ label, error, hint, children, className = '' }) => (
   <div className={`field ${className}`}>

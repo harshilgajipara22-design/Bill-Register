@@ -221,7 +221,7 @@ function UpcomingBills({ side }) {
                         <div className="progress"><div style={{ width: `${pct}%` }} /></div>
                       </div>
                       <div className="due-actions" onClick={(e) => e.stopPropagation()}>
-                        {can('payments', 'edit') && <Button variant="soft" size="sm" icon={CheckCircle2} onClick={() => setPaying(b)}>{toPay ? 'Mark paid' : 'Mark received'}</Button>}
+                        {can('payments', 'edit') && <Button variant="success" size="sm" icon={CheckCircle2} onClick={() => setPaying(b)}>{toPay ? 'Mark paid' : 'Mark received'}</Button>}
                         {can('bills', 'edit') && <Button size="sm" icon={Pencil} onClick={() => edit(b)} aria-label="Edit bill" title="Edit bill" />}
                         {canDelete && can('bills', 'edit') && <Button size="sm" variant="danger" icon={Trash2} onClick={() => setDeleting(b)} aria-label="Delete bill" title="Delete bill" />}
                       </div>

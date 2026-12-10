@@ -1,17 +1,21 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { Building2, CalendarDays, CheckCircle2 } from 'lucide-react';
-import { api } from '../lib/api';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Building2, CalendarDays, CheckCircle2, Pencil, Trash2 } from 'lucide-react';
+import { api, qs } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { money, moneyShort, date, todayISO, addDays } from '../lib/format';
-import { Card, Kpi, PageHeader, Segmented, Empty, ErrorState, Skeleton, Button } from '../components/ui';
+import { Card, Kpi, PageHeader, Segmented, Empty, ErrorState, Skeleton, Button, StatusBadge, Modal } from '../components/ui';
+import PaymentForm from '../components/PaymentForm';
+import { BillForm } from './Bills';
 import { TrendChart, GroupedBars, Legend, IN, OUT } from '../components/charts';
 
+const daysBetween = (a, b) => Math.round((new Date(`${b}T00:00:00Z`) - new Date(`${a}T00:00:00Z`)) / 86400000);
+const d0 = () => todayISO();
 const BUCKETS = { overdue: 'Overdue', next_7: 'Next 7 days', next_30: '8–30 days', next_60: '31–60 days', next_90: '61–90 days', later: 'Later' };
 
 export default function Dashboard() {
-  const { accounts, current, scope, me } = useApp();
+  const { accounts, current, scope, me, can } = useApp();
   const nav = useNavigate();
   const [side, setSide] = useState('purchase');
   const q = useQuery({ queryKey: ['dashboard', scope], queryFn: () => api.get('/dashboard') });
@@ -54,6 +58,8 @@ export default function Dashboard() {
         <Kpi loading={loading} label="Due today" value={money(k?.due_today)} foot={`${k?.due_today_count ?? 0} bills`} onClick={billLink('due=today')} />
         <Kpi loading={loading} label="Pending bills" value={k?.pending_count ?? 0} foot={`${money(k?.pending)} not yet due`} onClick={billLink("status=pending")} />
       </div>
+
+      {can('bills') && <div style={{ marginBottom: 16 }}><UpcomingBills side={side} /></div>}
 
       <div className="grid g-2-1" style={{ marginBottom: 16 }}>
         <Card title="Today's attention" sub="Overdue and due by tomorrow, across both payables and receivables">
@@ -143,3 +149,94 @@ function Calendar({ days, today, onPick }) {
   );
 }
 
+
+const SHOW = 9;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/** Open bills as cards, most urgent first, with a credit-period progress bar. */
+function UpcomingBills({ side }) {
+  const { scope, current, can, canDelete, toast } = useApp();
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  const q = useQuery({
+    queryKey: ['bills', scope, 'upcoming', side],
+    queryFn: () => api.get(`/bills${qs({ type: side, status: 'open', sort: 'due_date', dir: 'asc', limit: SHOW })}`),
+  });
+  const [paying, setPaying] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const [err, setErr] = useState(null);
+  const toPay = side === 'purchase';
+
+  const edit = async (b) => {
+    setErr(null);
+    try { setEditing(await api.get(`/bills/${b.id}`, { scope: b.gst_account_id })); } catch (e) { setErr(e); }
+  };
+  const remove = async () => {
+    const b = deleting; setErr(null);
+    try { await api.del(`/bills/${b.id}`, undefined, { scope: b.gst_account_id }); await qc.invalidateQueries(); toast('Bill deleted'); } catch (e) { setErr(e); }
+    setDeleting(null);
+  };
+
+  const rows = q.data?.rows || [];
+  const count = q.data?.totals?.count ?? 0;
+  const overdue = rows.filter((b) => b.status === 'overdue').length;
+  return (
+    <Card title={toPay ? 'Upcoming payments' : 'Upcoming collections'}
+      sub={q.isLoading ? ' ' : count ? `${plural(count, 'open bill')}${overdue ? `, ${overdue} overdue` : ''} · most urgent first` : 'Nothing open right now'}
+      actions={count > SHOW && <Button size="sm" onClick={() => nav(`/bills?type=${side}&status=open`)}>View all {count}</Button>}>
+      {err && <div style={{ marginBottom: 12 }}><ErrorState error={err} /></div>}
+      {q.isLoading ? <div className="due-grid">{[1, 2, 3].map((i) => <Skeleton key={i} h={250} />)}</div>
+        : q.error ? <ErrorState error={q.error} onRetry={q.refetch} />
+          : !rows.length ? <Empty icon={CheckCircle2} title={toPay ? 'No bills to pay' : 'No money to collect'} text="Every bill is settled." />
+            : (
+              <div className="due-grid">
+                {rows.map((b) => {
+                  const late = Number(b.days_overdue);
+                  const span = Math.max(1, daysBetween(b.bill_date, b.due_date));
+                  const passed = Math.max(0, daysBetween(b.bill_date, d0()));
+                  const pct = Math.min(100, Math.round((passed / span) * 100));
+                  const tone = late > 0 ? 'overdue' : late >= -7 ? 'soon' : 'later';
+                  const label = late > 0 ? `${plural(late, 'day')} overdue` : late === 0 ? 'Due today' : `${plural(-late, 'day')} left`;
+                  return (
+                    <div key={b.id} className={`due-card ${tone}`} onClick={() => nav(`/bills?open=${b.id}`)}>
+                      <div className="due-card-head">
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div className="due-card-party" title={b.party_name}>{b.party_name}</div>
+                          <div className="muted small">Bill {b.bill_no}{!current ? ` · ${b.gst_account_name}` : ''}</div>
+                        </div>
+                        <StatusBadge status={b.status} />
+                      </div>
+                      <div>
+                        <div className="due-amt-label">{toPay ? 'Amount to pay' : 'Amount to receive'}</div>
+                        <div className="due-amt">{money(b.outstanding_amount)}</div>
+                        {Number(b.paid_amount) > 0 && <div className="muted small">of {money(b.total_amount)}, {money(b.paid_amount)} already {toPay ? 'paid' : 'received'}</div>}
+                      </div>
+                      <div className="due-dates">
+                        <div><span className="small">Bill date</span>{date(b.bill_date)}</div>
+                        <div><span className="small">Due date</span>{date(b.due_date)}</div>
+                      </div>
+                      <div>
+                        <div className="due-progress-row"><span>{passed > span ? `${plural(passed, 'day')} passed` : `Day ${passed} of ${span}`}</span><b>{label}</b></div>
+                        <div className="progress"><div style={{ width: `${pct}%` }} /></div>
+                      </div>
+                      <div className="due-actions" onClick={(e) => e.stopPropagation()}>
+                        {can('payments', 'edit') && <Button variant="primary" size="sm" icon={CheckCircle2} onClick={() => setPaying(b)}>{toPay ? 'Mark paid' : 'Mark received'}</Button>}
+                        {can('bills', 'edit') && <Button size="sm" icon={Pencil} onClick={() => edit(b)} aria-label="Edit bill" title="Edit bill" />}
+                        {canDelete && can('bills', 'edit') && <Button size="sm" variant="danger" icon={Trash2} onClick={() => setDeleting(b)} aria-label="Delete bill" title="Delete bill" />}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+      {paying && <PaymentForm preset={{ gst_account_id: paying.gst_account_id, direction: paying.type === 'sale' ? 'in' : 'out', party_id: paying.party_id, amount: paying.outstanding_amount, bill_id: paying.id }} onClose={() => setPaying(null)} />}
+      {editing && <BillForm bill={editing} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <Modal title={`Delete bill ${deleting.bill_no}?`} onClose={() => setDeleting(null)} footer={<><Button onClick={() => setDeleting(null)}>Cancel</Button><Button variant="primary" style={{ background: 'var(--danger)', borderColor: 'var(--danger)' }} onClick={remove}>Delete bill</Button></>}>
+          The bill is removed from lists and reports, and kept in the audit log. Bills with payments must have those payments removed first.
+        </Modal>
+      )}
+    </Card>
+  );
+}

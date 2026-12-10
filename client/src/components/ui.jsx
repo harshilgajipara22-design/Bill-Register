@@ -89,12 +89,13 @@ const useEsc = (onClose) => useEffect(() => {
   return () => window.removeEventListener('keydown', f);
 }, [onClose]);
 
-export const Drawer = ({ title, sub, onClose, children, footer, wide }) => {
+/** Side panel by default; `popup` shows the same panel centred on screen. */
+export const Drawer = ({ title, sub, onClose, children, footer, wide, popup }) => {
   useEsc(onClose);
   return (
     <>
-      <div className="overlay" onClick={onClose} />
-      <aside className={`drawer ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
+      <div className={`overlay ${popup ? 'overlay-popup' : ''}`} onClick={onClose} />
+      <aside className={`drawer ${wide ? 'wide' : ''} ${popup ? 'popup' : ''}`} role="dialog" aria-label={title}>
         <div className="drawer-head">
           <div><h2 className="drawer-title">{title}</h2>{sub && <div className="muted small">{sub}</div>}</div>
           <div className="spacer" />

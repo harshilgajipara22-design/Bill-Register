@@ -258,3 +258,29 @@ table.table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .bill-summary strong { font-size: 18px; letter-spacing: -0.01em; }
 .drawer-foot { align-items: center; }
 @media (max-width: 640px) { .type-cards, .g-tax { grid-template-columns: 1fr; } .form-grid { grid-template-columns: 1fr; } }
+
+/* Centred popup variant of the drawer */
+.drawer.popup { top: 50%; left: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: min(780px, calc(100% - 32px)); max-height: min(92vh, 960px); border-radius: 20px; overflow: hidden; animation: pop .18s ease; }
+.overlay-popup { backdrop-filter: blur(2px); }
+@keyframes pop { from { opacity: 0; transform: translate(-50%, -48%) scale(.98); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@media (max-width: 640px) { .drawer.popup { width: 100%; max-height: 100%; height: 100%; border-radius: 0; } }
+
+/* Dashboard: upcoming bill cards */
+.due-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.due-card { position: relative; border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; background: var(--card); display: flex; flex-direction: column; gap: 12px; overflow: hidden; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.due-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--tone, var(--primary)); }
+.due-card:hover { border-color: var(--border-2); box-shadow: var(--shadow); }
+.due-card.overdue { --tone: var(--danger); }
+.due-card.soon { --tone: var(--warning); }
+.due-card.later { --tone: var(--success); }
+.due-card-head { display: flex; align-items: flex-start; gap: 10px; }
+.due-card-party { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.due-amt-label { font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: .05em; }
+.due-amt { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.due-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px; }
+.due-dates .small { display: block; color: var(--text-2); }
+.due-progress-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-2); margin-bottom: 6px; }
+.due-progress-row b { color: var(--tone, var(--primary)); font-weight: 600; }
+.due-card .progress > div { background: var(--tone, var(--primary)); }
+.due-actions { display: flex; gap: 8px; }
+.due-actions .btn-primary { flex: 1; }

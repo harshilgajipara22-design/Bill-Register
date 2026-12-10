@@ -100,6 +100,7 @@ export default function Bills() {
   );
 }
 
+export const DEFAULT_CREDIT_DAYS = 45;
 const emptyItem = () => ({ description: '', hsn_sac: '', quantity: '1', rate: '', gst_rate: '18' });
 const DUE_PRESETS = [0, 15, 30, 45, 60, 90];
 const GST_RATES = [5, 12, 18, 28];
@@ -128,7 +129,7 @@ export function BillForm({ bill, onClose, prefill }) {
   const [mode, setMode] = useState(bill.items?.length ? 'items' : Number(bill.taxable_amount) > 0 ? 'tax' : prefill?.mode || 'total');
   const [f, setF] = useState({
     type: bill.type || 'purchase', party_id: bill.party_id ? String(bill.party_id) : '', bill_no: bill.bill_no || '',
-    bill_date: bill.bill_date || todayISO(), due_date: bill.due_date || addDays(todayISO(), 30),
+    bill_date: bill.bill_date || todayISO(), due_date: bill.due_date || addDays(todayISO(), DEFAULT_CREDIT_DAYS),
     taxable_amount: bill.taxable_amount || '', cgst: bill.cgst || '', sgst: bill.sgst || '', igst: bill.igst || '', cess: bill.cess || '',
     round_off: bill.round_off || '', total_amount: bill.total_amount || '', notes: bill.notes || '', ...prefill?.fields,
   });
@@ -199,7 +200,7 @@ export function BillForm({ bill, onClose, prefill }) {
   const fe = Object.fromEntries(Object.entries(err?.fields || {}).map(([k, v]) => [k, FRIENDLY[k] && /^(too small|invalid|required|expected)/i.test(String(v)) ? FRIENDLY[k] : v]));
   const dueLabel = creditDays == null ? '' : creditDays === 0 ? 'Due on bill date' : creditDays > 0 ? `Due in ${creditDays} days` : 'Due date is before bill date';
   return (
-    <Drawer title={isEdit ? `Edit bill ${bill.bill_no}` : prefill ? 'Review and save bill' : 'Add bill'} onClose={() => onClose(null)} wide
+    <Drawer title={isEdit ? `Edit bill ${bill.bill_no}` : prefill ? 'Review and save bill' : 'Add bill'} onClose={() => onClose(null)} wide popup
       sub={isEdit ? undefined : 'Fill the four steps below. Ctrl/⌘ + Enter saves.'}
       footer={<>
         <div className="bill-summary">

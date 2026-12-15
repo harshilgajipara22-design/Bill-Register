@@ -28,16 +28,21 @@ export default function Ledger() {
 }
 
 function Summary({ from, to, rangeBar, onOpen }) {
-  const { scope, current } = useApp();
+  const { scope, current, toast } = useApp();
   const [q, setQ] = useState('');
   const params = { from, to, q };
+  // Every bill and payment of each party (or only the parties matching the search box) in one file.
+  const detailed = async (format) => { try { await download(`/ledger/detailed${qs({ ...params, format })}`); } catch (e) { toast(e.message, 'err'); } };
   const s = useQuery({ queryKey: ['ledger-summary', scope, params], queryFn: () => api.get(`/ledger/summary${qs(params)}`), placeholderData: (p) => p });
   const t = s.data?.totals;
   return (
     <>
       <PageHeader title="Ledger" sub={`${current ? current.trade_name || current.legal_name : 'All GST accounts'} · party-wise balances`}>
-        <Button icon={Download} onClick={() => download(`/ledger/summary${qs({ ...params, format: 'xlsx' })}`)}>Excel</Button>
-        <Button icon={Download} onClick={() => download(`/ledger/summary${qs({ ...params, format: 'pdf' })}`)}>PDF</Button>
+        <Button icon={Download} onClick={() => download(`/ledger/summary${qs({ ...params, format: 'xlsx' })}`)}>Summary Excel</Button>
+        <Button icon={Download} onClick={() => download(`/ledger/summary${qs({ ...params, format: 'pdf' })}`)}>Summary PDF</Button>
+        <Button icon={Download} title="Every bill and payment of each party, with balances. Use the search box to pick one party." onClick={() => detailed('xlsx')}>Detailed Excel</Button>
+        <Button icon={Download} title="Every bill and payment of each party, with balances. Use the search box to pick one party." onClick={() => detailed('pdf')}>Detailed PDF</Button>
+        <Button icon={Download} title="Every bill and payment of each party, with balances. Use the search box to pick one party." onClick={() => detailed('csv')}>Detailed CSV</Button>
       </PageHeader>
       <div className="grid g3" style={{ marginBottom: 16 }}>
         <Kpi loading={s.isLoading} label="Total receivable (Dr)" value={money(t?.receivable)} foot="Parties who owe you" />
@@ -86,6 +91,7 @@ function PartyLedger({ id, gst, from, to, rangeBar, onBack }) {
         <Button icon={ArrowLeft} onClick={onBack}>All parties</Button>
         <Button icon={Download} onClick={() => exp('xlsx')}>Excel</Button>
         <Button icon={Download} onClick={() => exp('pdf')}>PDF</Button>
+        <Button icon={Download} onClick={() => exp('csv')}>CSV</Button>
       </PageHeader>
       <div className="grid g-kpi" style={{ gridTemplateColumns: 'repeat(4, minmax(0,1fr))', marginBottom: 16 }}>
         <Kpi loading={l.isLoading} label="Opening balance" value={d?.opening_label} />

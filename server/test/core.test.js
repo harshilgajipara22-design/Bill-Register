@@ -173,3 +173,41 @@ test('reports and exports run for every report', async () => {
     }
   }
 });
+
+test('payment history filters by party, and the detailed ledger lists each party with its entries', async () => {
+  const a = api(owner, A.id);
+  const other = (await a.post('/parties', { name: 'Zeta Traders' })).body;
+  const paid = await a.post('/payments', { party_id: other.id, direction: 'out', amount: '77.00', payment_date: today(), mode: 'upi', reference_no: 'UTR-77' });
+  assert.equal(paid.status, 201, JSON.stringify(paid.body));
+
+  assert.equal((await a.post('/payments', { party_id: partyA.id, direction: 'out', amount: '10.00', payment_date: today() })).status, 201);
+
+  const all = (await api(owner).get('/reports/payments')).body;
+  const only = (await api(owner).get('/reports/payments?party=zeta')).body;
+  assert.ok(all.rows.length > only.rows.length, 'filter narrows the list');
+  assert.equal(only.rows.length, 1);
+  assert.equal(only.rows[0].party_name, 'Zeta Traders');
+  assert.equal(Number(only.totals.paid_out), 77);
+  assert.match(only.subtitle, /Party: zeta/);
+  assert.equal((await api(owner).get('/reports/payments?party=%25')).body.rows.length, 0, '% is not a wildcard');
+  assert.equal((await api(owner, B.id).get('/reports/payments?party=zeta')).body.rows.length, 0, 'other GST account sees nothing');
+  for (const f of ['csv', 'xlsx', 'pdf']) assert.equal((await api(owner).get(`/reports/payments?party=zeta&format=${f}`)).status, 200, f);
+
+  const det = (await api(owner).get('/ledger/detailed')).body;
+  assert.ok(det.parties >= 2);
+  assert.ok(det.rows.some((r) => r.party_name === 'Zeta Traders' && r.type === 'Closing balance' && r.balance_label === '77.00 Dr'));
+  const one = (await api(owner).get('/ledger/detailed?q=zeta')).body;
+  assert.equal(one.parties, 1);
+  assert.ok(one.rows.every((r) => r.party_name === 'Zeta Traders'));
+  const pay = one.rows.find((r) => r.type === 'Payment');
+  assert.equal(pay.ref, 'upi · UTR-77');
+  assert.equal(Number(pay.debit), 77);
+  assert.equal(Number(one.totals.debit), 77);
+  for (const f of ['csv', 'xlsx', 'pdf']) {
+    assert.equal((await api(owner).get(`/ledger/detailed?format=${f}`)).status, 200, `detailed ${f}`);
+    assert.equal((await api(owner).get(`/ledger/party/${other.id}?format=${f}`)).status, 200, `party ${f}`);
+  }
+  const csv = (await api(owner).get('/ledger/detailed?q=zeta&format=csv')).text;
+  assert.match(csv, /Zeta Traders/);
+  assert.match(csv, /upi · UTR-77/);
+});

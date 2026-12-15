@@ -11,7 +11,7 @@ const fmtDate = (v) => {
   const [y, m, d] = String(v).slice(0, 10).split('-');
   return `${d}-${m}-${y}`;
 };
-const cell = (c, v) => (c.type === 'money' ? fmtMoney(v) : c.type === 'date' ? fmtDate(v) : v ?? '');
+const cell = (c, v) => (c.type === 'money' ? (v == null ? '' : fmtMoney(v)) : c.type === 'date' ? fmtDate(v) : v ?? '');
 const safeName = (s) => s.replace(/[^a-z0-9-_]+/gi, '_').slice(0, 80);
 // Stops spreadsheet apps from treating user text that starts with = + - @ as a formula.
 const csvSafe = (v) => {
@@ -26,7 +26,7 @@ export const sendExport = async (res, { title, subtitle = '', columns, rows, tot
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${file}.csv"`);
     const lines = [columns.map((c) => csvSafe(c.label)).join(',')];
-    for (const r of rows) lines.push(columns.map((c) => csvSafe(c.type === 'money' ? Number(r[c.key] || 0).toFixed(2) : c.type === 'date' ? fmtDate(r[c.key]) : r[c.key])).join(','));
+    for (const r of rows) lines.push(columns.map((c) => csvSafe(c.type === 'money' ? (r[c.key] == null ? '' : Number(r[c.key] || 0).toFixed(2)) : c.type === 'date' ? fmtDate(r[c.key]) : r[c.key])).join(','));
     return res.send('﻿' + lines.join('\n'));
   }
   if (format === 'xlsx') {
@@ -96,5 +96,5 @@ export const sendExport = async (res, { title, subtitle = '', columns, rows, tot
     doc.end();
     return undefined;
   }
-  return res.json({ title, columns, rows, totals });
+  return res.json({ title, subtitle, columns, rows, totals });
 };

@@ -8,6 +8,8 @@ import { toPaise, fromPaise } from '../lib/money.js';
 import { sendExport } from '../services/export.js';
 
 const r = Router();
+// Party search: matches part of the name, and % or _ typed by the user are taken literally.
+const like = (v) => `%${String(v).replace(/[\\%_]/g, '\\$&')}%`;
 const sum = (rows, key) => fromPaise(rows.reduce((a, x) => a + toPaise(x[key] ?? 0), 0));
 const C = {
   account: { key: 'gst_account_name', label: 'GST account', type: 'text' },
@@ -46,8 +48,8 @@ const REPORTS = {
            COUNT(*) AS bills, SUM(b.outstanding_amount) AS outstanding_amount,
            SUM(IF(b.status='overdue', b.outstanding_amount, 0)) AS overdue, MIN(b.due_date) AS oldest_due
          FROM bill_balances b JOIN parties p ON p.id = b.party_id JOIN gst_accounts g ON g.id = b.gst_account_id
-         WHERE ${s('b.gst_account_id').sql} AND b.status <> 'paid' ${f.type ? 'AND b.type = ?' : ''}
-         GROUP BY b.party_id, b.type ORDER BY outstanding_amount DESC`, [...s('b.gst_account_id').params, ...(f.type ? [f.type] : [])]);
+         WHERE ${s('b.gst_account_id').sql} AND b.status <> 'paid' ${f.type ? 'AND b.type = ?' : ''} ${f.party ? 'AND p.name LIKE ?' : ''}
+         GROUP BY b.party_id, b.type ORDER BY outstanding_amount DESC`, [...s('b.gst_account_id').params, ...(f.type ? [f.type] : []), ...(f.party ? [like(f.party)] : [])]);
       return { rows, columns: [C.party, C.account, { key: 'type', label: 'Type', type: 'text' }, { key: 'bills', label: 'Bills', type: 'number' },
         C.outstanding, { key: 'overdue', label: 'Overdue', type: 'money' }, { key: 'oldest_due', label: 'Oldest due', type: 'date' }],
       totalKeys: ['outstanding_amount', 'overdue'] };
@@ -79,6 +81,7 @@ const REPORTS = {
       if (f.status === 'paid') extra += ` AND b.status = 'paid'`;
       else if (f.status === 'unpaid') extra += ` AND b.status <> 'paid'`;
       if (f.type) { extra += ' AND b.type = ?'; params.push(f.type); }
+      if (f.party) { extra += ' AND p.name LIKE ?'; params.push(like(f.party)); }
       const rows = await query(
         `SELECT b.*, p.name AS party_name, COALESCE(g.trade_name, g.legal_name) AS gst_account_name
          FROM bill_balances b JOIN parties p ON p.id = b.party_id JOIN gst_accounts g ON g.id = b.gst_account_id
@@ -95,8 +98,8 @@ const REPORTS = {
            CASE WHEN DATEDIFF(CURRENT_DATE, b.due_date) <= 30 THEN '1-30' WHEN DATEDIFF(CURRENT_DATE, b.due_date) <= 60 THEN '31-60'
                 WHEN DATEDIFF(CURRENT_DATE, b.due_date) <= 90 THEN '61-90' ELSE '90+' END AS ageing
          FROM bill_balances b JOIN parties p ON p.id = b.party_id JOIN gst_accounts g ON g.id = b.gst_account_id
-         WHERE ${s('b.gst_account_id').sql} AND b.status = 'overdue' ${f.type ? 'AND b.type = ?' : ''} ORDER BY b.due_date`,
-      [...s('b.gst_account_id').params, ...(f.type ? [f.type] : [])]);
+         WHERE ${s('b.gst_account_id').sql} AND b.status = 'overdue' ${f.type ? 'AND b.type = ?' : ''} ${f.party ? 'AND p.name LIKE ?' : ''} ORDER BY b.due_date`,
+      [...s('b.gst_account_id').params, ...(f.type ? [f.type] : []), ...(f.party ? [like(f.party)] : [])]);
       return { rows, columns: [C.billNo, C.party, C.account, C.dueDate, { key: 'days_overdue', label: 'Days overdue', type: 'number' },
         { key: 'ageing', label: 'Ageing', type: 'text' }, C.outstanding], totalKeys: ['outstanding_amount'] };
     },
@@ -108,8 +111,8 @@ const REPORTS = {
         `SELECT p.payment_date, pt.name AS party_name, COALESCE(g.trade_name, g.legal_name) AS gst_account_name, p.direction, p.mode, p.reference_no,
            IF(p.direction='in', p.amount, 0) AS received, IF(p.direction='out', p.amount, 0) AS paid_out
          FROM payments p JOIN parties pt ON pt.id = p.party_id JOIN gst_accounts g ON g.id = p.gst_account_id
-         WHERE ${s('p.gst_account_id').sql} AND p.deleted_at IS NULL AND p.payment_date BETWEEN ? AND ? ORDER BY p.payment_date DESC, p.id DESC`,
-      [...s('p.gst_account_id').params, f.from, f.to]);
+         WHERE ${s('p.gst_account_id').sql} AND p.deleted_at IS NULL AND p.payment_date BETWEEN ? AND ? ${f.party ? 'AND pt.name LIKE ?' : ''} ORDER BY p.payment_date DESC, p.id DESC`,
+      [...s('p.gst_account_id').params, f.from, f.to, ...(f.party ? [like(f.party)] : [])]);
       return { rows, columns: [{ key: 'payment_date', label: 'Date', type: 'date' }, C.party, C.account, { key: 'mode', label: 'Mode', type: 'text' },
         { key: 'reference_no', label: 'Reference', type: 'text' }, { key: 'received', label: 'Received', type: 'money' }, { key: 'paid_out', label: 'Paid', type: 'money' }],
       totalKeys: ['received', 'paid_out'] };
@@ -139,11 +142,12 @@ export const runReport = async (key, scope, rawFilters) => {
     from: isoDate.default('1900-01-01'), to: isoDate.default(today),
     type: z.enum(['purchase', 'sale']).optional().or(z.literal('').transform(() => undefined)),
     status: z.enum(['paid', 'unpaid', '']).optional(),
+    party: z.string().trim().max(200).optional(),
   }), rawFilters);
   const s = (col) => scopeSql(scope, col);
   const out = await rep.run(s, f);
   const totals = Object.fromEntries(out.totalKeys.map((k) => [k, sum(out.rows, k)]));
-  const subtitle = f.from === '1900-01-01' ? `All dates to ${f.to}` : `${f.from} to ${f.to}`;
+  const subtitle = `${f.from === '1900-01-01' ? `All dates to ${f.to}` : `${f.from} to ${f.to}`}${f.party ? ` · Party: ${f.party}` : ''}`;
   return { title: rep.title, subtitle, columns: out.columns, rows: out.rows, totals };
 };
 

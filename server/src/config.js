@@ -41,8 +41,8 @@ export const config = {
   // Short-lived access token (kept only in browser memory) plus a long-lived,
   // httpOnly refresh cookie backed by a row in user_sessions.
   accessTokenTtl: process.env.ACCESS_TOKEN_TTL || '15m',
-  sessionIdleDays: Number(process.env.SESSION_IDLE_DAYS || 7),
-  sessionMaxDays: Number(process.env.SESSION_MAX_DAYS || 30),
+  sessionIdleDays: Number(process.env.SESSION_IDLE_DAYS || 15),
+  sessionMaxDays: Number(process.env.SESSION_MAX_DAYS || 15),
   maxFailedLogins: Number(process.env.MAX_FAILED_LOGINS || 5),
   lockoutMinutes: Number(process.env.LOCKOUT_MINUTES || 15),
   cookieSecure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === 'true' : env === 'production',

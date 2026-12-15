@@ -17,11 +17,20 @@ localStorage.removeItem('brp_token');
 
 /** Asks the server for a new access token using the session cookie. Concurrent callers share one request. */
 let refreshing = null;
+// True when the last refresh failed because the network or server was unreachable
+// (not because the session ended). The user stays signed in in that case.
+export let refreshOffline = false;
 export const refreshSession = () => {
   if (!refreshing) {
     refreshing = fetch('/api/auth/refresh', { method: 'POST', headers: APP_HEADER, credentials: 'same-origin' })
-      .then(async (res) => { const d = res.ok ? await res.json() : null; setToken(d?.token); return d?.token || null; })
-      .catch(() => null)
+      .then(async (res) => {
+        // 401/403 = the session really ended. 5xx (server restarting, e.g. after a deploy) is not.
+        refreshOffline = res.status >= 500;
+        const d = res.ok ? await res.json() : null;
+        setToken(d?.token);
+        return d?.token || null;
+      })
+      .catch(() => { refreshOffline = true; return null; })
       .finally(() => { refreshing = null; });
   }
   return refreshing;
@@ -56,6 +65,7 @@ export const request = async (method, url, body, { scope } = {}) => {
     if (res.status === 401 && h.Authorization && !/^\/auth\/(login|register)/.test(url)) {
       const t = await refreshSession();
       if (t) { h.Authorization = `Bearer ${t}`; res = await send(); }
+      else if (refreshOffline) throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
     }
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');

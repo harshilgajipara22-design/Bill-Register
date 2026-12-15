@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard, FileText, Wallet, Users, BookOpen, TrendingUp, BarChart3, ScanLine, Building2, ShieldCheck, Settings,
-  ChevronDown, Check, Bell, Plus, LogOut, Layers,
+  ChevronDown, Check, Bell, Plus, LogOut, Layers, Menu as MenuIcon, X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/api';
@@ -119,7 +119,7 @@ function NewMenu() {
   const go = (p) => { setOpen(false); nav(p); };
   return (
     <div style={{ position: 'relative' }} ref={ref}>
-      <button className="btn btn-primary" onClick={() => setOpen((o) => !o)}><Plus size={16} /> New</button>
+      <button className="btn btn-primary" onClick={() => setOpen((o) => !o)}><Plus size={16} /><span className="new-label">New</span></button>
       {open && (
         <div className="menu right" style={{ minWidth: 220 }}>
           {can('bills', 'edit') && <button className="menu-item" onClick={() => go('/bills?new=purchase')}><FileText size={16} /> Purchase bill</button>}
@@ -160,8 +160,35 @@ function Profile() {
   );
 }
 
+// Phone: the five most used pages sit in the bottom bar, everything else is in this sheet.
+const MOBILE_MAIN = ['/', '/bills', '/payments', '/parties'];
+function MoreSheet({ onClose }) {
+  const { can, logout } = useApp();
+  const rest = NAV.flatMap(([, items]) => items).filter(([to, , , m]) => !MOBILE_MAIN.includes(to) && (!m || can(m)));
+  return (
+    <>
+      <div className="overlay" onClick={onClose} />
+      <div className="sheet" role="dialog" aria-label="More pages">
+        <div className="row" style={{ marginBottom: 8 }}>
+          <strong>More</strong><div className="spacer" />
+          <button className="btn btn-ghost icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+        </div>
+        <div className="sheet-grid">
+          {rest.map(([to, label, Icon]) => (
+            <NavLink key={to} to={to} onClick={onClose} className={({ isActive }) => `sheet-link ${isActive ? 'active' : ''}`}><Icon size={22} />{label}</NavLink>
+          ))}
+          <button className="sheet-link" onClick={() => { onClose(); logout(); }}><LogOut size={22} />Sign out</button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export default function Layout() {
   const { can } = useApp();
+  const [more, setMore] = useState(false);
+  const loc = useLocation();
+  useEffect(() => setMore(false), [loc.pathname]);
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -193,10 +220,12 @@ export default function Layout() {
         <main className="content"><Outlet /></main>
       </div>
       <nav className="mobile-nav">
-        {[['/', 'Home', LayoutDashboard], ['/bills', 'Bills', FileText], ['/payments', 'Payments', Wallet], ['/ledger', 'Ledger', BookOpen], ['/reports', 'Reports', BarChart3]].map(([to, l, I]) => (
+        {[['/', 'Home', LayoutDashboard], ['/bills', 'Bills', FileText], ['/payments', 'Payments', Wallet], ['/parties', 'Parties', Users]].map(([to, l, I]) => (
           <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}><I size={20} />{l}</NavLink>
         ))}
+        <button type="button" className={more ? 'active' : ''} onClick={() => setMore((m) => !m)} aria-label="More pages"><MenuIcon size={20} />More</button>
       </nav>
+      {more && <MoreSheet onClose={() => setMore(false)} />}
     </div>
   );
 }

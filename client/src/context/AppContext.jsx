@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import * as apiLib from '../lib/api';
 import { api, getScope, logoutSession, refreshSession, setScope as saveScope, setToken, setUnauthorizedHandler } from '../lib/api';
 
 const Ctx = createContext(null);
@@ -10,7 +11,20 @@ export function AppProvider({ children }) {
   const [token, setTok] = useState(null);
   // On page load, try to resume the session from the httpOnly cookie.
   const [booting, setBooting] = useState(true);
-  useEffect(() => { refreshSession().then((t) => { setTok(t); setBooting(false); }); }, []);
+  // A slow phone connection or a server restart must not look like a sign-out: retry a few times first.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      let t = null;
+      for (let i = 0; i < 4 && alive; i += 1) {
+        t = await refreshSession();
+        if (t || !apiLib.refreshOffline) break;
+        await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+      }
+      if (alive) { setTok(t); setBooting(false); }
+    })();
+    return () => { alive = false; };
+  }, []);
   const [scope, setScopeState] = useState(getScope());
   const [toasts, setToasts] = useState([]);
 
